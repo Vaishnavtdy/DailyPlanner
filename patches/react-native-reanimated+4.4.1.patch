@@ -1,0 +1,13 @@
+diff --git a/node_modules/react-native-reanimated/android/build.gradle.kts b/node_modules/react-native-reanimated/android/build.gradle.kts
+index 9825070..5d99452 100644
+--- a/node_modules/react-native-reanimated/android/build.gradle.kts
++++ b/node_modules/react-native-reanimated/android/build.gradle.kts
+@@ -192,7 +192,7 @@ android {
+ 
+     externalNativeBuild {
+         cmake {
+-            this.version = System.getenv("CMAKE_VERSION") ?: "3.22.1"
++            this.version = System.getenv("CMAKE_VERSION") ?: "3.31.6"
+             path = file("CMakeLists.txt")
+         }
+     }

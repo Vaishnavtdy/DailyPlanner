@@ -2,6 +2,8 @@
  * @format
  */
 
+// Must be the first import — sets up gesture handler's native event subsystem.
+import 'react-native-gesture-handler';
 import { AppRegistry } from 'react-native';
 import App from './App';
 import { name as appName } from './app.json';

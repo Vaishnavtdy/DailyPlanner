@@ -1,43 +1,71 @@
 /**
- * Sample React Native App
- * https://github.com/facebook/react-native
+ * Daily Planner
+ * Root component: wires up gesture handling, safe-area, theming
+ * (light/dark, driven by user preference + system setting), navigation
+ * and the Supabase-backed auth/task stores.
  *
  * @format
  */
 
-import { NewAppScreen } from '@react-native/new-app-screen';
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
 import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+  DefaultTheme as NavigationLightTheme,
+  NavigationContainer,
+  type Theme as NavigationTheme,
+} from '@react-navigation/native';
+import React, { useMemo } from 'react';
+import { StatusBar, StyleSheet, useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { PaperProvider } from 'react-native-paper';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { RootNavigator } from './src/navigation';
+import { darkTheme, lightTheme, type AppTheme } from './src/theme';
+import { useThemeStore } from './src/store/themeStore';
 
-function App() {
-  const isDarkMode = useColorScheme() === 'dark';
-
-  return (
-    <SafeAreaProvider>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <AppContent />
-    </SafeAreaProvider>
-  );
+function buildNavigationTheme(appTheme: AppTheme): NavigationTheme {
+  return {
+    ...NavigationLightTheme,
+    dark: appTheme.dark,
+    colors: {
+      ...NavigationLightTheme.colors,
+      primary: appTheme.colors.primary,
+      background: appTheme.colors.background,
+      card: appTheme.custom.card,
+      text: appTheme.custom.textPrimary,
+      border: appTheme.custom.border,
+      notification: appTheme.colors.error,
+    },
+    fonts: NavigationLightTheme.fonts,
+  };
 }
 
-function AppContent() {
-  const safeAreaInsets = useSafeAreaInsets();
+function App() {
+  const systemScheme = useColorScheme();
+  const preference = useThemeStore((state) => state.preference);
+
+  const isDarkMode = preference === 'system' ? systemScheme === 'dark' : preference === 'dark';
+
+  const appTheme = isDarkMode ? darkTheme : lightTheme;
+  const navigationTheme = useMemo(() => buildNavigationTheme(appTheme), [appTheme]);
 
   return (
-    <View style={styles.container}>
-      <NewAppScreen
-        templateFileName="App.tsx"
-        safeAreaInsets={safeAreaInsets}
-      />
-    </View>
+    <GestureHandlerRootView style={styles.flex}>
+      <SafeAreaProvider>
+        <PaperProvider theme={appTheme}>
+          <StatusBar
+            barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+            backgroundColor={appTheme.colors.background}
+          />
+          <NavigationContainer theme={navigationTheme}>
+            <RootNavigator />
+          </NavigationContainer>
+        </PaperProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  flex: {
     flex: 1,
   },
 });

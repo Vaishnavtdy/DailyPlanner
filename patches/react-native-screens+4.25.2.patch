@@ -1,0 +1,12 @@
+diff --git a/node_modules/react-native-screens/android/build.gradle b/node_modules/react-native-screens/android/build.gradle
+index d3ede15..e3e39a0 100644
+--- a/node_modules/react-native-screens/android/build.gradle
++++ b/node_modules/react-native-screens/android/build.gradle
+@@ -143,6 +143,7 @@ android {
+     externalNativeBuild {
+         cmake {
+             path "CMakeLists.txt"
++            version System.getenv('CMAKE_VERSION') ?: '3.31.6'
+         }
+     }
+     lintOptions {

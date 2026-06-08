@@ -1,97 +1,152 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# Daily Planner
 
-# Getting Started
+A production-ready foundation for a task/habit planning app, built with React
+Native CLI + TypeScript, Supabase, Zustand, React Native Paper and MMKV.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## Tech stack
 
-## Step 1: Start Metro
+- **React Native CLI** (0.85) + **TypeScript** (strict mode)
+- **React Navigation** (native-stack + bottom-tabs)
+- **Supabase** (`@supabase/supabase-js`) for auth + Postgres data
+- **Zustand** for global state, persisted through MMKV
+- **React Native Paper** (Material Design 3) for UI, with full light/dark theming
+- **React Native MMKV** for fast local storage (general + encrypted)
+- **react-native-dotenv** for build-time environment variables
+- **ESLint + Prettier** for linting/formatting
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## Project structure
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+```
+src/
+├── api/            # Raw Supabase data-access functions (tasks, etc.)
+├── assets/         # Images, fonts, static media
+├── components/
+│   ├── common/     # CustomButton, CustomInput, LoadingSpinner, ScreenContainer, ...
+│   └── task/       # TaskCard, PriorityBadge
+├── config/         # env.ts, supabase.ts — app bootstrap/config
+├── constants/      # App-wide constants
+├── hooks/          # useAppTheme, useTaskStats, ...
+├── navigation/     # AuthNavigator, MainNavigator, RootNavigator
+├── screens/
+│   ├── auth/       # LoginScreen, RegisterScreen
+│   ├── dashboard/  # DashboardScreen
+│   ├── tasks/      # TasksScreen
+│   └── profile/    # ProfileScreen
+├── services/       # authService, secureStorage (encrypted MMKV + Supabase adapter)
+├── store/          # Zustand stores: authStore, taskStore, themeStore
+├── theme/          # colors, typography, spacing, radius, light/dark themes
+├── types/          # User, Task, Priority, AuthState, navigation types
+└── utils/          # storage, date, validation helpers
+```
+
+## 1. Install dependencies
 
 ```sh
-# Using npm
+npm install
+
+# iOS only — install native pods
+cd ios && bundle install && bundle exec pod install && cd ..
+```
+
+## 2. Configure environment variables
+
+Copy the example env file and fill in your Supabase project credentials
+(found in your Supabase project's Settings → API):
+
+```sh
+cp .env.example .env
+```
+
+```env
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_ANON_KEY=your-supabase-anon-key
+```
+
+> Variables are injected at build time via `react-native-dotenv` (see
+> `babel.config.js` and `src/config/env.ts`). Restart Metro with `--reset-cache`
+> after changing `.env`.
+
+## 3. Set up the Supabase database
+
+Run this in the Supabase SQL editor to create the `tasks` table the app
+expects (matches the row <-> domain mapping in `src/api/tasks.ts`):
+
+```sql
+create table public.tasks (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  title text not null,
+  description text,
+  priority text not null check (priority in ('low', 'medium', 'high')),
+  due_date date not null,
+  completed boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.tasks enable row level security;
+
+create policy "Users can manage their own tasks"
+  on public.tasks
+  for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+```
+
+## 4. Run the app
+
+```sh
+# Start Metro
 npm start
 
-# OR using Yarn
-yarn start
-```
-
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
-
-```sh
-# Using npm
+# Android
 npm run android
 
-# OR using Yarn
-yarn android
-```
-
-### iOS
-
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
-
-```sh
-bundle install
-```
-
-Then, and every time you update your native dependencies, run:
-
-```sh
-bundle exec pod install
-```
-
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-```sh
-# Using npm
+# iOS
 npm run ios
-
-# OR using Yarn
-yarn ios
 ```
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+## Linking vector icon fonts
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+React Native Paper renders icons via `react-native-vector-icons`
+(`MaterialCommunityIcons`). This is already wired up:
 
-## Step 3: Modify your app
+- **Android**: `android/app/build.gradle` applies `fonts.gradle`
+- **iOS**: `Info.plist` declares `MaterialCommunityIcons.ttf` under `UIAppFonts`
+- `react-native.config.js` lists the font assets for the RN CLI asset linker
 
-Now that you have successfully run the app, let's make changes!
+If icons don't render after a fresh clone, run `npx react-native-asset` and
+rebuild the native apps.
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+## Available scripts
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
+| Script                | Description                                  |
+| --------------------- | -------------------------------------------- |
+| `npm start`           | Start the Metro bundler                      |
+| `npm run android`     | Build and run the Android app                |
+| `npm run ios`         | Build and run the iOS app                    |
+| `npm run lint`        | Run ESLint                                   |
+| `npm run lint:fix`    | Run ESLint with autofix                      |
+| `npm run format`      | Format source files with Prettier            |
+| `npm run format:check`| Check formatting without writing             |
+| `npm run typecheck`   | Run the TypeScript compiler in `--noEmit`    |
+| `npm test`            | Run Jest tests                               |
 
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
+## Architecture notes
 
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+- **Theming**: `src/theme` defines design tokens (colors, typography, spacing,
+  radius) and composes them into `lightTheme`/`darkTheme` MD3 themes for Paper.
+  `useAppTheme()` (in `src/hooks`) gives typed access to both Paper's roles and
+  our extra tokens (`theme.spacing`, `theme.radius`, `theme.custom`).
+- **State**: Zustand stores in `src/store` own auth/task/theme state and persist
+  through MMKV (`src/utils/storage.ts`). Stores call into `src/api` /
+  `src/services` — never directly into Supabase — keeping data-access mapping
+  in one place.
+- **Secure storage**: Supabase session tokens are persisted via an *encrypted*
+  MMKV instance (`src/services/secureStorage.ts`), never plain AsyncStorage.
+- **Navigation**: `RootNavigator` switches between `AuthNavigator` (Login/
+  Register) and `MainNavigator` (bottom tabs: Dashboard/Tasks/Profile) based on
+  `authStore.status`, restoring any persisted Supabase session on launch.
+- **Push notifications**: `react-native-push-notification` and
+  `@react-native-community/push-notification-ios` are installed as
+  dependencies; wiring up channels/scheduling is left for a follow-up task.
