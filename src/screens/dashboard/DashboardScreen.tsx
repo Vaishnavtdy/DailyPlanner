@@ -1,10 +1,10 @@
 import React, { useEffect } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
-import { EmptyState, LoadingSpinner, StatCard } from '../../components/common';
+import { EmptyState, LoadingSpinner, ProgressSummaryCard, StatCard } from '../../components/common';
 import { TaskCard } from '../../components/task';
 import { useAppTheme } from '../../hooks/useAppTheme';
-import { useTaskStats, useTodaysTasks } from '../../hooks/useTaskStats';
+import { useOverdueTasks, useTaskStats, useTodaysTasks } from '../../hooks/useTaskStats';
 import { useAuthStore } from '../../store/authStore';
 import { useTaskStore } from '../../store/taskStore';
 
@@ -13,6 +13,18 @@ function getGreeting(): string {
   if (hour < 12) return 'Good morning';
   if (hour < 17) return 'Good afternoon';
   return 'Good evening';
+}
+
+function getCompletionCaption(completed: number, total: number): string {
+  if (total === 0) return 'No tasks yet — add one to get started.';
+  return `${completed} of ${total} task${total === 1 ? '' : 's'} done`;
+}
+
+function getProductivityCaption(score: number): string {
+  if (score >= 80) return 'Excellent pace — keep it up!';
+  if (score >= 60) return 'Good pace today';
+  if (score >= 40) return 'Steady — a few more to go';
+  return 'Falling behind — tackle overdue tasks first';
 }
 
 export function DashboardScreen() {
@@ -25,6 +37,7 @@ export function DashboardScreen() {
 
   const stats = useTaskStats();
   const todaysTasks = useTodaysTasks();
+  const overdueTasks = useOverdueTasks();
 
   useEffect(() => {
     if (user) fetchTasks(user.id);
@@ -84,6 +97,23 @@ export function DashboardScreen() {
         </View>
       </View>
 
+      <View style={[styles.statsRow, styles.section]}>
+        <ProgressSummaryCard
+          label="Completion"
+          value={stats.completionPercentage}
+          icon="chart-donut"
+          accentColor={theme.custom.success}
+          caption={getCompletionCaption(stats.completed, stats.total)}
+        />
+        <ProgressSummaryCard
+          label="Productivity score"
+          value={stats.productivityScore}
+          icon="lightning-bolt-outline"
+          accentColor={theme.colors.primary}
+          caption={getProductivityCaption(stats.productivityScore)}
+        />
+      </View>
+
       <View style={styles.section}>
         <Text style={[theme.typography.headingSmall, { color: theme.custom.textPrimary }]}>
           Today&apos;s tasks
@@ -98,6 +128,26 @@ export function DashboardScreen() {
         ) : (
           <View style={styles.taskList}>
             {todaysTasks.map((task) => (
+              <TaskCard key={task.id} task={task} onToggleComplete={toggleComplete} />
+            ))}
+          </View>
+        )}
+      </View>
+
+      <View style={styles.section}>
+        <Text style={[theme.typography.headingSmall, { color: theme.custom.textPrimary }]}>
+          Overdue
+        </Text>
+
+        {overdueTasks.length === 0 ? (
+          <EmptyState
+            icon="check-decagram-outline"
+            title="Nothing overdue"
+            description="You're all caught up — no missed deadlines."
+          />
+        ) : (
+          <View style={styles.taskList}>
+            {overdueTasks.map((task) => (
               <TaskCard key={task.id} task={task} onToggleComplete={toggleComplete} />
             ))}
           </View>

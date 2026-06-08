@@ -33,4 +33,8 @@ export interface TaskStats {
   completed: number;
   pending: number;
   overdue: number;
+  /** Share of all tasks marked complete, 0-100. */
+  completionPercentage: number;
+  /** Priority-weighted completion rate minus an overdue penalty, 0-100. */
+  productivityScore: number;
 }
