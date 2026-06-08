@@ -1,3 +1,4 @@
+import type { RealtimeChannel, RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { supabase } from '../config/supabase';
 import type { CreateTaskInput, Task, UpdateTaskInput } from '../types';
 
@@ -87,4 +88,43 @@ export async function deleteTask(id: string): Promise<void> {
 
 export async function toggleTaskCompletion(id: string, completed: boolean): Promise<Task> {
   return updateTask({ id, completed });
+}
+
+export interface TaskChangeHandlers {
+  onInsert: (task: Task) => void;
+  onUpdate: (task: Task) => void;
+  onDelete: (taskId: string) => void;
+}
+
+/**
+ * Opens a Realtime channel for the given user's rows in the `tasks` table so
+ * changes made elsewhere (another device, the Supabase dashboard, etc.) are
+ * reflected live. Mapping stays here, alongside the rest of the row <->
+ * domain-model translation — handlers only ever see domain `Task` objects.
+ */
+export function subscribeToTaskChanges(userId: string, handlers: TaskChangeHandlers): RealtimeChannel {
+  return supabase
+    .channel(`tasks-changes-${userId}`)
+    .on<TaskRow>(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'tasks', filter: `user_id=eq.${userId}` },
+      (payload: RealtimePostgresChangesPayload<TaskRow>) => {
+        switch (payload.eventType) {
+          case 'INSERT':
+            handlers.onInsert(mapRowToTask(payload.new));
+            break;
+          case 'UPDATE':
+            handlers.onUpdate(mapRowToTask(payload.new));
+            break;
+          case 'DELETE':
+            if (payload.old.id) handlers.onDelete(payload.old.id);
+            break;
+        }
+      },
+    )
+    .subscribe();
+}
+
+export function unsubscribeFromTaskChanges(channel: RealtimeChannel): void {
+  supabase.removeChannel(channel);
 }

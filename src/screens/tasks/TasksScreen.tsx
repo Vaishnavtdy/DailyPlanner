@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, View } from 'react-native';
 import { Button, Dialog, FAB, Portal, SegmentedButtons, Text } from 'react-native-paper';
 import { CustomInput, EmptyState, LoadingSpinner } from '../../components/common';
 import { TaskCard } from '../../components/task';
@@ -41,11 +41,15 @@ export function TasksScreen() {
   const isLoading = useTaskStore((state) => state.isLoading);
   const fetchTasks = useTaskStore((state) => state.fetchTasks);
   const addTask = useTaskStore((state) => state.addTask);
+  const editTask = useTaskStore((state) => state.editTask);
+  const removeTask = useTaskStore((state) => state.removeTask);
   const toggleComplete = useTaskStore((state) => state.toggleComplete);
 
   const [filter, setFilter] = useState<FilterKey>('all');
   const [isDialogVisible, setIsDialogVisible] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<Priority>('medium');
 
   useEffect(() => {
@@ -54,22 +58,65 @@ export function TasksScreen() {
 
   const visibleTasks = useMemo(() => filterTasks(tasks, filter), [tasks, filter]);
 
-  const openDialog = () => setIsDialogVisible(true);
-  const closeDialog = () => {
-    setIsDialogVisible(false);
+  const resetForm = () => {
+    setEditingTask(null);
     setTitle('');
+    setDescription('');
     setPriority('medium');
   };
 
-  const handleCreateTask = () => {
-    if (!user || !title.trim()) return;
-    addTask(user.id, {
-      title: title.trim(),
-      description: '',
-      priority,
-      dueDate: todayISODate(),
-    });
+  const openCreateDialog = () => {
+    resetForm();
+    setIsDialogVisible(true);
+  };
+
+  const openEditDialog = (task: Task) => {
+    setEditingTask(task);
+    setTitle(task.title);
+    setDescription(task.description);
+    setPriority(task.priority);
+    setIsDialogVisible(true);
+  };
+
+  const closeDialog = () => {
+    setIsDialogVisible(false);
+    resetForm();
+  };
+
+  const handleSubmit = () => {
+    if (!title.trim()) return;
+    if (editingTask) {
+      editTask({
+        id: editingTask.id,
+        title: title.trim(),
+        description: description.trim(),
+        priority,
+      });
+    } else if (user) {
+      addTask(user.id, {
+        title: title.trim(),
+        description: description.trim(),
+        priority,
+        dueDate: todayISODate(),
+      });
+    }
     closeDialog();
+  };
+
+  const handleDelete = () => {
+    if (!editingTask) return;
+    const taskToDelete = editingTask;
+    Alert.alert('Delete task', `Delete "${taskToDelete.title}"? This can't be undone.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          removeTask(taskToDelete.id);
+          closeDialog();
+        },
+      },
+    ]);
   };
 
   return (
@@ -94,7 +141,9 @@ export function TasksScreen() {
           keyExtractor={(task) => task.id}
           contentContainerStyle={[styles.listContent, { padding: theme.spacing.md }]}
           showsVerticalScrollIndicator={false}
-          renderItem={({ item }) => <TaskCard task={item} onToggleComplete={toggleComplete} />}
+          renderItem={({ item }) => (
+            <TaskCard task={item} onToggleComplete={toggleComplete} onPress={openEditDialog} />
+          )}
           ListEmptyComponent={
             <EmptyState
               icon="clipboard-text-outline"
@@ -114,12 +163,12 @@ export function TasksScreen() {
         label="Add task"
         style={[styles.fab, { backgroundColor: theme.colors.primary }]}
         color={theme.colors.onPrimary}
-        onPress={openDialog}
+        onPress={openCreateDialog}
       />
 
       <Portal>
         <Dialog visible={isDialogVisible} onDismiss={closeDialog}>
-          <Dialog.Title>New task</Dialog.Title>
+          <Dialog.Title>{editingTask ? 'Edit task' : 'New task'}</Dialog.Title>
           <Dialog.Content style={styles.dialogContent}>
             <CustomInput
               label="Title"
@@ -127,6 +176,15 @@ export function TasksScreen() {
               onChangeText={setTitle}
               placeholder="What do you need to do?"
               icon="format-title"
+            />
+            <CustomInput
+              label="Description"
+              value={description}
+              onChangeText={setDescription}
+              placeholder="Add details (optional)"
+              icon="text-long"
+              multiline
+              numberOfLines={3}
             />
             <Text style={[theme.typography.labelLarge, { color: theme.custom.textSecondary }]}>
               Priority
@@ -138,11 +196,16 @@ export function TasksScreen() {
             />
           </Dialog.Content>
           <Dialog.Actions>
+            {editingTask && (
+              <Button onPress={handleDelete} textColor={theme.colors.error}>
+                Delete
+              </Button>
+            )}
             <Button onPress={closeDialog} textColor={theme.custom.textSecondary}>
               Cancel
             </Button>
-            <Button onPress={handleCreateTask} disabled={!title.trim()}>
-              Add
+            <Button onPress={handleSubmit} disabled={!title.trim()}>
+              {editingTask ? 'Save' : 'Add'}
             </Button>
           </Dialog.Actions>
         </Dialog>

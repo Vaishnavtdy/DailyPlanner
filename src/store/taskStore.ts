@@ -1,3 +1,4 @@
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import * as tasksApi from '../api/tasks';
@@ -16,6 +17,8 @@ interface TaskStoreActions {
   editTask: (input: UpdateTaskInput) => Promise<void>;
   removeTask: (id: string) => Promise<void>;
   toggleComplete: (id: string, completed: boolean) => Promise<void>;
+  subscribeToRealtime: (userId: string) => void;
+  unsubscribeFromRealtime: () => void;
   clearError: () => void;
   reset: () => void;
 }
@@ -32,6 +35,11 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong';
 }
 
+// Lives outside the store: a Realtime channel handle isn't serializable
+// state, just a live subscription this module owns the lifecycle of.
+let realtimeChannel: RealtimeChannel | null = null;
+let realtimeUserId: string | null = null;
+
 export const useTaskStore = create<TaskStore>()(
   persist(
     (set, get) => ({
@@ -42,6 +50,7 @@ export const useTaskStore = create<TaskStore>()(
         try {
           const tasks = await tasksApi.fetchTasks(userId);
           set({ tasks, isLoading: false });
+          get().subscribeToRealtime(userId);
         } catch (error) {
           set({ isLoading: false, error: errorMessage(error) });
         }
@@ -95,9 +104,41 @@ export const useTaskStore = create<TaskStore>()(
         }
       },
 
+      subscribeToRealtime: (userId) => {
+        if (realtimeChannel && realtimeUserId === userId) return;
+        get().unsubscribeFromRealtime();
+        realtimeChannel = tasksApi.subscribeToTaskChanges(userId, {
+          // Remote inserts can echo our own optimistic adds — skip duplicates.
+          onInsert: (task) =>
+            set((state) =>
+              state.tasks.some((existing) => existing.id === task.id)
+                ? state
+                : { tasks: [task, ...state.tasks] },
+            ),
+          onUpdate: (task) =>
+            set((state) => ({
+              tasks: state.tasks.map((existing) => (existing.id === task.id ? task : existing)),
+            })),
+          onDelete: (id) =>
+            set((state) => ({ tasks: state.tasks.filter((existing) => existing.id !== id) })),
+        });
+        realtimeUserId = userId;
+      },
+
+      unsubscribeFromRealtime: () => {
+        if (realtimeChannel) {
+          tasksApi.unsubscribeFromTaskChanges(realtimeChannel);
+          realtimeChannel = null;
+          realtimeUserId = null;
+        }
+      },
+
       clearError: () => set({ error: null }),
 
-      reset: () => set(initialState),
+      reset: () => {
+        get().unsubscribeFromRealtime();
+        set(initialState);
+      },
     }),
     {
       name: StorageKeys.TASK_STORE,
