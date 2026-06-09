@@ -3,22 +3,17 @@ import { useTaskStore } from '../store/taskStore';
 import type { Priority, Task, TaskStats } from '../types';
 import { isOverdue, isToday } from '../utils/date';
 
-/** Higher-priority work counts for more when weighing the productivity score. */
 const PRIORITY_WEIGHT: Record<Priority, number> = { low: 1, medium: 2, high: 3 };
-
-/** Points knocked off the productivity score for each task left overdue. */
 const OVERDUE_PENALTY = 10;
 
 function clampScore(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
-/**
- * Blends priority-weighted completion (finishing high-priority work counts
- * more than low-priority busywork) with a flat penalty per overdue task, so
- * a pile of missed deadlines drags the score down even if raw completion
- * looks fine. An empty list reads as a clean slate (100), not a failing one.
- */
+function isTaskOverdue(task: Task): boolean {
+  return !!task.dueDate && !task.completed && isOverdue(task.dueDate);
+}
+
 function computeProductivityScore(tasks: Task[]): number {
   if (tasks.length === 0) return 100;
 
@@ -26,23 +21,19 @@ function computeProductivityScore(tasks: Task[]): number {
   const completedWeight = tasks
     .filter((task) => task.completed)
     .reduce((sum, task) => sum + PRIORITY_WEIGHT[task.priority], 0);
-  const overdueCount = tasks.filter((task) => !task.completed && isOverdue(task.dueDate)).length;
+  const overdueCount = tasks.filter(isTaskOverdue).length;
 
   const weightedCompletion = (completedWeight / totalWeight) * 100;
   return clampScore(weightedCompletion - overdueCount * OVERDUE_PENALTY);
 }
 
-/**
- * Derives dashboard statistics from the task list. Memoized on the task
- * array reference so it only recomputes when tasks actually change.
- */
 export function useTaskStats(): TaskStats {
   const tasks = useTaskStore((state) => state.tasks);
 
   return useMemo<TaskStats>(() => {
     const total = tasks.length;
     const completed = tasks.filter((task) => task.completed).length;
-    const overdue = tasks.filter((task) => !task.completed && isOverdue(task.dueDate)).length;
+    const overdue = tasks.filter(isTaskOverdue).length;
 
     return {
       total,
@@ -62,7 +53,7 @@ export function useTodaysTasks() {
   return useMemo(
     () =>
       tasks
-        .filter((task) => isToday(task.dueDate))
+        .filter((task) => task.dueDate && isToday(task.dueDate))
         .sort((a, b) => Number(a.completed) - Number(b.completed)),
     [tasks],
   );
@@ -75,8 +66,8 @@ export function useOverdueTasks() {
   return useMemo(
     () =>
       tasks
-        .filter((task) => !task.completed && isOverdue(task.dueDate))
-        .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()),
+        .filter(isTaskOverdue)
+        .sort((a, b) => new Date(a.dueDate!).getTime() - new Date(b.dueDate!).getTime()),
     [tasks],
   );
 }

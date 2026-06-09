@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, StyleSheet, View } from 'react-native';
-import { Button, Dialog, FAB, Portal, SegmentedButtons, Text } from 'react-native-paper';
-import { CustomInput, EmptyState, LoadingSpinner } from '../../components/common';
-import { TaskCard } from '../../components/task';
+import { FAB, SegmentedButtons, Text } from 'react-native-paper';
+import { EmptyState, LoadingSpinner } from '../../components/common';
+import { CreateTaskModal, TaskCard } from '../../components/task';
+import type { TaskFormData } from '../../components/task/CreateTaskModal';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { useAuthStore } from '../../store/authStore';
 import { useTaskStore } from '../../store/taskStore';
-import type { Priority, Task } from '../../types';
-import { todayISODate } from '../../utils/date';
+import type { Task } from '../../types';
 
 type FilterKey = 'all' | 'active' | 'completed';
 
@@ -15,12 +15,6 @@ const FILTER_OPTIONS: { value: FilterKey; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'active', label: 'Active' },
   { value: 'completed', label: 'Completed' },
-];
-
-const PRIORITY_OPTIONS: { value: Priority; label: string }[] = [
-  { value: 'low', label: 'Low' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'high', label: 'High' },
 ];
 
 function filterTasks(tasks: Task[], filter: FilterKey): Task[] {
@@ -46,11 +40,8 @@ export function TasksScreen() {
   const toggleComplete = useTaskStore((state) => state.toggleComplete);
 
   const [filter, setFilter] = useState<FilterKey>('all');
-  const [isDialogVisible, setIsDialogVisible] = useState(false);
+  const [modalVisible, setModalVisible] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [priority, setPriority] = useState<Priority>('medium');
 
   useEffect(() => {
     if (user) fetchTasks(user.id);
@@ -58,49 +49,48 @@ export function TasksScreen() {
 
   const visibleTasks = useMemo(() => filterTasks(tasks, filter), [tasks, filter]);
 
-  const resetForm = () => {
+  const openCreateModal = () => {
     setEditingTask(null);
-    setTitle('');
-    setDescription('');
-    setPriority('medium');
+    setModalVisible(true);
   };
 
-  const openCreateDialog = () => {
-    resetForm();
-    setIsDialogVisible(true);
-  };
-
-  const openEditDialog = (task: Task) => {
+  const openEditModal = (task: Task) => {
     setEditingTask(task);
-    setTitle(task.title);
-    setDescription(task.description);
-    setPriority(task.priority);
-    setIsDialogVisible(true);
+    setModalVisible(true);
   };
 
-  const closeDialog = () => {
-    setIsDialogVisible(false);
-    resetForm();
+  const closeModal = () => {
+    setModalVisible(false);
+    setEditingTask(null);
   };
 
-  const handleSubmit = () => {
-    if (!title.trim()) return;
+  const handleSubmit = async (data: TaskFormData) => {
     if (editingTask) {
-      editTask({
+      await editTask({
         id: editingTask.id,
-        title: title.trim(),
-        description: description.trim(),
-        priority,
+        title: data.title,
+        description: data.description,
+        priority: data.priority,
+        dueDate: data.dueDate,
+        dueTime: data.dueTime,
+        category: data.category,
+        color: data.color,
+        reminderEnabled: data.reminderEnabled,
+        reminderTime: data.reminderTime,
       });
     } else if (user) {
-      addTask(user.id, {
-        title: title.trim(),
-        description: description.trim(),
-        priority,
-        dueDate: todayISODate(),
+      await addTask(user.id, {
+        title: data.title,
+        description: data.description,
+        priority: data.priority,
+        dueDate: data.dueDate,
+        dueTime: data.dueTime,
+        category: data.category,
+        color: data.color,
+        reminderEnabled: data.reminderEnabled,
+        reminderTime: data.reminderTime,
       });
     }
-    closeDialog();
   };
 
   const handleDelete = () => {
@@ -113,7 +103,7 @@ export function TasksScreen() {
         style: 'destructive',
         onPress: () => {
           removeTask(taskToDelete.id);
-          closeDialog();
+          closeModal();
         },
       },
     ]);
@@ -142,7 +132,7 @@ export function TasksScreen() {
           contentContainerStyle={[styles.listContent, { padding: theme.spacing.md }]}
           showsVerticalScrollIndicator={false}
           renderItem={({ item }) => (
-            <TaskCard task={item} onToggleComplete={toggleComplete} onPress={openEditDialog} />
+            <TaskCard task={item} onToggleComplete={toggleComplete} onPress={openEditModal} />
           )}
           ListEmptyComponent={
             <EmptyState
@@ -163,53 +153,16 @@ export function TasksScreen() {
         label="Add task"
         style={[styles.fab, { backgroundColor: theme.colors.primary }]}
         color={theme.colors.onPrimary}
-        onPress={openCreateDialog}
+        onPress={openCreateModal}
       />
 
-      <Portal>
-        <Dialog visible={isDialogVisible} onDismiss={closeDialog}>
-          <Dialog.Title>{editingTask ? 'Edit task' : 'New task'}</Dialog.Title>
-          <Dialog.Content style={styles.dialogContent}>
-            <CustomInput
-              label="Title"
-              value={title}
-              onChangeText={setTitle}
-              placeholder="What do you need to do?"
-              icon="format-title"
-            />
-            <CustomInput
-              label="Description"
-              value={description}
-              onChangeText={setDescription}
-              placeholder="Add details (optional)"
-              icon="text-long"
-              multiline
-              numberOfLines={3}
-            />
-            <Text style={[theme.typography.labelLarge, { color: theme.custom.textSecondary }]}>
-              Priority
-            </Text>
-            <SegmentedButtons
-              value={priority}
-              onValueChange={(value) => setPriority(value as Priority)}
-              buttons={PRIORITY_OPTIONS}
-            />
-          </Dialog.Content>
-          <Dialog.Actions>
-            {editingTask && (
-              <Button onPress={handleDelete} textColor={theme.colors.error}>
-                Delete
-              </Button>
-            )}
-            <Button onPress={closeDialog} textColor={theme.custom.textSecondary}>
-              Cancel
-            </Button>
-            <Button onPress={handleSubmit} disabled={!title.trim()}>
-              {editingTask ? 'Save' : 'Add'}
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
+      <CreateTaskModal
+        visible={modalVisible}
+        editingTask={editingTask}
+        onClose={closeModal}
+        onSubmit={handleSubmit}
+        onDelete={editingTask ? handleDelete : undefined}
+      />
     </View>
   );
 }
@@ -232,8 +185,5 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 20,
     bottom: 24,
-  },
-  dialogContent: {
-    gap: 12,
   },
 });

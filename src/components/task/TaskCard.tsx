@@ -18,7 +18,7 @@ interface TaskCardProps {
  */
 export function TaskCard({ task, onToggleComplete, onPress }: TaskCardProps) {
   const theme = useAppTheme();
-  const overdue = !task.completed && isOverdue(task.dueDate);
+  const overdue = !task.completed && !!task.dueDate && isOverdue(task.dueDate);
 
   return (
     <Surface
@@ -70,17 +70,19 @@ export function TaskCard({ task, onToggleComplete, onPress }: TaskCardProps) {
           )}
           <View style={styles.metaRow}>
             <PriorityBadge priority={task.priority} />
-            <Text
-              style={[
-                theme.typography.labelSmall,
-                {
-                  color: overdue ? theme.colors.error : theme.custom.textSecondary,
-                },
-              ]}
-            >
-              {overdue ? 'Overdue · ' : ''}
-              {formatFriendlyDate(task.dueDate)}
-            </Text>
+            {task.dueDate && (
+              <Text
+                style={[
+                  theme.typography.labelSmall,
+                  {
+                    color: overdue ? theme.colors.error : theme.custom.textSecondary,
+                  },
+                ]}
+              >
+                {overdue ? 'Overdue · ' : ''}
+                {formatFriendlyDate(task.dueDate)}
+              </Text>
+            )}
           </View>
         </View>
       </Pressable>

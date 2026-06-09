@@ -1,11 +1,15 @@
 import type { RealtimeChannel, RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { supabase } from '../config/supabase';
-import type { CreateTaskInput, Task, UpdateTaskInput } from '../types';
+import type { CreateTaskInput, Task, TaskCategory, UpdateTaskInput } from '../types';
 
 /**
  * Raw data-access layer for the `tasks` table. Screens/stores should go
  * through these functions (never call `supabase.from('tasks')` directly)
  * so the row <-> domain-model mapping lives in exactly one place.
+ *
+ * NOTE: The following columns require a DB migration before they are active:
+ *   due_time TEXT, category TEXT, color TEXT,
+ *   reminder_enabled BOOLEAN DEFAULT false, reminder_time TEXT
  */
 
 interface TaskRow {
@@ -14,7 +18,12 @@ interface TaskRow {
   title: string;
   description: string | null;
   priority: Task['priority'];
-  due_date: string;
+  due_date: string | null;
+  due_time?: string | null;
+  category?: string | null;
+  color?: string | null;
+  reminder_enabled?: boolean | null;
+  reminder_time?: string | null;
   completed: boolean;
   created_at: string;
   updated_at: string;
@@ -24,9 +33,14 @@ function mapRowToTask(row: TaskRow): Task {
   return {
     id: row.id,
     title: row.title,
-    description: row.description ?? '',
+    description: row.description ?? undefined,
     priority: row.priority,
-    dueDate: row.due_date,
+    dueDate: row.due_date ?? undefined,
+    dueTime: row.due_time ?? undefined,
+    category: (row.category as TaskCategory) ?? undefined,
+    color: row.color ?? undefined,
+    reminderEnabled: row.reminder_enabled ?? false,
+    reminderTime: row.reminder_time ?? undefined,
     completed: row.completed,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -50,9 +64,14 @@ export async function createTask(userId: string, input: CreateTaskInput): Promis
     .insert({
       user_id: userId,
       title: input.title,
-      description: input.description,
+      description: input.description ?? null,
       priority: input.priority,
-      due_date: input.dueDate,
+      due_date: input.dueDate ?? null,
+      due_time: input.dueTime ?? null,
+      category: input.category ?? null,
+      color: input.color ?? null,
+      reminder_enabled: input.reminderEnabled,
+      reminder_time: input.reminderTime ?? null,
       completed: false,
     })
     .select()
@@ -68,9 +87,14 @@ export async function updateTask(input: UpdateTaskInput): Promise<Task> {
     .from('tasks')
     .update({
       ...(rest.title !== undefined && { title: rest.title }),
-      ...(rest.description !== undefined && { description: rest.description }),
+      ...(rest.description !== undefined && { description: rest.description ?? null }),
       ...(rest.priority !== undefined && { priority: rest.priority }),
-      ...(rest.dueDate !== undefined && { due_date: rest.dueDate }),
+      ...(rest.dueDate !== undefined && { due_date: rest.dueDate ?? null }),
+      ...(rest.dueTime !== undefined && { due_time: rest.dueTime ?? null }),
+      ...(rest.category !== undefined && { category: rest.category ?? null }),
+      ...(rest.color !== undefined && { color: rest.color ?? null }),
+      ...(rest.reminderEnabled !== undefined && { reminder_enabled: rest.reminderEnabled }),
+      ...(rest.reminderTime !== undefined && { reminder_time: rest.reminderTime ?? null }),
       ...(rest.completed !== undefined && { completed: rest.completed }),
     })
     .eq('id', id)
@@ -99,8 +123,7 @@ export interface TaskChangeHandlers {
 /**
  * Opens a Realtime channel for the given user's rows in the `tasks` table so
  * changes made elsewhere (another device, the Supabase dashboard, etc.) are
- * reflected live. Mapping stays here, alongside the rest of the row <->
- * domain-model translation — handlers only ever see domain `Task` objects.
+ * reflected live.
  */
 export function subscribeToTaskChanges(userId: string, handlers: TaskChangeHandlers): RealtimeChannel {
   return supabase

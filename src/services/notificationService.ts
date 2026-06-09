@@ -71,7 +71,7 @@ export async function requestNotificationPermission(): Promise<boolean> {
  */
 export async function scheduleTaskDueReminder(task: Task): Promise<void> {
   await cancelTaskDueReminder(task.id);
-  if (task.completed) return;
+  if (task.completed || !task.dueDate) return;
 
   const dueAt = new Date(task.dueDate).getTime();
   if (Number.isNaN(dueAt) || dueAt <= Date.now()) return;

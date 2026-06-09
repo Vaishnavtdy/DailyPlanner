@@ -1,18 +1,24 @@
-/**
- * Task priority levels. Kept as a union (not enum) so it serializes cleanly
- * to/from Supabase's `text` columns and JSON payloads.
- */
 export type Priority = 'low' | 'medium' | 'high';
+export type TaskCategory = 'work' | 'personal' | 'health' | 'study' | 'other';
 
 export const PRIORITIES: Priority[] = ['low', 'medium', 'high'];
+export const TASK_CATEGORIES: TaskCategory[] = ['work', 'personal', 'health', 'study', 'other'];
 
 export interface Task {
   id: string;
   title: string;
-  description: string;
+  description?: string;
   priority: Priority;
-  /** ISO-8601 date string, e.g. "2026-06-07" or full timestamp */
-  dueDate: string;
+  /** ISO-8601 date string e.g. "2026-06-07" */
+  dueDate?: string;
+  /** 24-hour time string e.g. "14:30" */
+  dueTime?: string;
+  category?: TaskCategory;
+  /** Hex color string e.g. "#4F6BFE" */
+  color?: string;
+  reminderEnabled: boolean;
+  /** 24-hour time string e.g. "13:00" */
+  reminderTime?: string;
   completed: boolean;
   /** ISO-8601 timestamp */
   createdAt: string;
@@ -20,10 +26,18 @@ export interface Task {
   updatedAt: string;
 }
 
-/** Payload accepted when creating a task — server fills in the generated fields. */
-export type CreateTaskInput = Pick<Task, 'title' | 'description' | 'priority' | 'dueDate'>;
+export type CreateTaskInput = {
+  title: string;
+  description?: string;
+  priority: Priority;
+  dueDate?: string;
+  dueTime?: string;
+  category?: TaskCategory;
+  color?: string;
+  reminderEnabled: boolean;
+  reminderTime?: string;
+};
 
-/** Payload accepted when editing a task — every field is optional except `id`. */
 export type UpdateTaskInput = Partial<Omit<Task, 'id' | 'createdAt' | 'updatedAt'>> & {
   id: string;
 };
