@@ -2,6 +2,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import * as tasksApi from '../api/tasks';
+import { useNotificationStore } from './notificationStore';
 import type { CreateTaskInput, Task, UpdateTaskInput } from '../types';
 import { StorageKeys, zustandMMKVStorage } from '../utils/storage';
 
@@ -61,6 +62,7 @@ export const useTaskStore = create<TaskStore>()(
         try {
           const task = await tasksApi.createTask(userId, input);
           set({ tasks: [task, ...get().tasks] });
+          useNotificationStore.getState().syncTaskReminder(task);
         } catch (error) {
           set({ error: errorMessage(error) });
         }
@@ -73,6 +75,8 @@ export const useTaskStore = create<TaskStore>()(
           set({
             tasks: get().tasks.map((task) => (task.id === updated.id ? updated : task)),
           });
+          // Title/due-date/completion may all have changed — resync from scratch.
+          useNotificationStore.getState().syncTaskReminder(updated);
         } catch (error) {
           set({ error: errorMessage(error) });
         }
@@ -84,6 +88,7 @@ export const useTaskStore = create<TaskStore>()(
         set({ tasks: previousTasks.filter((task) => task.id !== id), error: null });
         try {
           await tasksApi.deleteTask(id);
+          useNotificationStore.getState().cancelTaskReminder(id);
         } catch (error) {
           set({ tasks: previousTasks, error: errorMessage(error) });
         }
@@ -99,6 +104,8 @@ export const useTaskStore = create<TaskStore>()(
           set({
             tasks: get().tasks.map((task) => (task.id === updated.id ? updated : task)),
           });
+          // Completing a task cancels its reminder; reopening it reschedules.
+          useNotificationStore.getState().syncTaskReminder(updated);
         } catch (error) {
           set({ tasks: previousTasks, error: errorMessage(error) });
         }

@@ -1,8 +1,8 @@
 /**
  * Daily Planner
  * Root component: wires up gesture handling, safe-area, theming
- * (light/dark, driven by user preference + system setting), navigation
- * and the Supabase-backed auth/task stores.
+ * (light/dark, driven by user preference + system setting), navigation,
+ * the Supabase-backed auth/task stores, and local notification setup.
  *
  * @format
  */
@@ -12,13 +12,14 @@ import {
   NavigationContainer,
   type Theme as NavigationTheme,
 } from '@react-navigation/native';
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { StatusBar, StyleSheet, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { RootNavigator } from './src/navigation';
 import { darkTheme, lightTheme, type AppTheme } from './src/theme';
+import { useNotificationStore } from './src/store/notificationStore';
 import { useThemeStore } from './src/store/themeStore';
 
 function buildNavigationTheme(appTheme: AppTheme): NavigationTheme {
@@ -41,6 +42,11 @@ function buildNavigationTheme(appTheme: AppTheme): NavigationTheme {
 function App() {
   const systemScheme = useColorScheme();
   const preference = useThemeStore((state) => state.preference);
+  const initializeNotifications = useNotificationStore((state) => state.initialize);
+
+  useEffect(() => {
+    initializeNotifications();
+  }, [initializeNotifications]);
 
   const isDarkMode = preference === 'system' ? systemScheme === 'dark' : preference === 'dark';
 

@@ -14,6 +14,7 @@ export const StorageKeys = {
   THEME_PREFERENCE: 'theme-preference',
   AUTH_STORE: 'auth-store',
   TASK_STORE: 'task-store',
+  NOTIFICATION_STORE: 'notification-store',
 } as const;
 
 /**
