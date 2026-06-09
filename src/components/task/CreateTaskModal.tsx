@@ -113,6 +113,7 @@ export function CreateTaskModal({ visible, editingTask, onClose, onSubmit, onDel
   const [reminderEnabled, setReminderEnabled] = useState(false);
   const [reminderTime, setReminderTime] = useState<string | undefined>();
   const [isSaving, setIsSaving] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Picker state
   const [pickerTarget, setPickerTarget] = useState<PickerTarget | null>(null);
@@ -132,6 +133,7 @@ export function CreateTaskModal({ visible, editingTask, onClose, onSubmit, onDel
 
   useEffect(() => {
     if (visible) {
+      setSubmitError(null);
       if (editingTask) {
         setTitle(editingTask.title);
         setDescription(editingTask.description ?? '');
@@ -172,6 +174,7 @@ export function CreateTaskModal({ visible, editingTask, onClose, onSubmit, onDel
   const handleSubmit = async () => {
     if (!canSubmit) return;
     setIsSaving(true);
+    setSubmitError(null);
     try {
       await onSubmit({
         title: title.trim(),
@@ -185,6 +188,8 @@ export function CreateTaskModal({ visible, editingTask, onClose, onSubmit, onDel
         reminderTime: reminderEnabled ? reminderTime : undefined,
       });
       onClose();
+    } catch (e) {
+      setSubmitError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
     } finally {
       setIsSaving(false);
     }
@@ -561,6 +566,22 @@ export function CreateTaskModal({ visible, editingTask, onClose, onSubmit, onDel
                 },
               ]}
             >
+              {submitError && (
+                <View
+                  style={[
+                    s.errorBanner,
+                    { backgroundColor: theme.colors.errorContainer },
+                  ]}
+                >
+                  <Text
+                    style={[theme.typography.labelSmall, { color: theme.colors.onErrorContainer }]}
+                    numberOfLines={2}
+                  >
+                    {submitError}
+                  </Text>
+                </View>
+              )}
+              <View style={s.footerBtns}>
               <Pressable
                 onPress={onClose}
                 style={[s.footerBtn, s.cancelBtn, { borderColor: theme.custom.border }]}
@@ -591,6 +612,7 @@ export function CreateTaskModal({ visible, editingTask, onClose, onSubmit, onDel
                   </Text>
                 )}
               </Pressable>
+              </View>
             </View>
           </KeyboardAvoidingView>
         </Animated.View>
@@ -827,11 +849,19 @@ function createStyles(theme: AppTheme) {
     },
     // Footer
     footer: {
-      flexDirection: 'row',
-      gap: 12,
       paddingHorizontal: 16,
       paddingTop: 12,
       borderTopWidth: StyleSheet.hairlineWidth,
+      gap: 8,
+    },
+    errorBanner: {
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+    },
+    footerBtns: {
+      flexDirection: 'row',
+      gap: 12,
     },
     footerBtn: {
       flex: 1,

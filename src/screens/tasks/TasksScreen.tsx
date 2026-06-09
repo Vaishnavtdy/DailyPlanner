@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, StyleSheet, View } from 'react-native';
 import { FAB, SegmentedButtons, Text } from 'react-native-paper';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState, LoadingSpinner } from '../../components/common';
 import { CreateTaskModal, TaskCard } from '../../components/task';
 import type { TaskFormData } from '../../components/task/CreateTaskModal';
@@ -109,9 +110,16 @@ export function TasksScreen() {
     ]);
   };
 
+  // SafeAreaView with edges={['top']} pins the top of the layout to the bottom
+  // of the status bar. The sticky header sits in that safe zone; only the
+  // FlatList below it scrolls, so list items never enter the status bar region.
+  // The tab navigator owns the bottom edge.
   return (
-    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <View style={[styles.header, { padding: theme.spacing.md }]}>
+    <SafeAreaView
+      edges={['top']}
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+    >
+      <View style={[styles.header, { padding: theme.spacing.md, paddingTop: 16 }]}>
         <Text style={[theme.typography.headingLarge, { color: theme.custom.textPrimary }]}>
           Your tasks
         </Text>
@@ -163,7 +171,7 @@ export function TasksScreen() {
         onSubmit={handleSubmit}
         onDelete={editingTask ? handleDelete : undefined}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 

@@ -67,12 +67,17 @@ export async function createTask(userId: string, input: CreateTaskInput): Promis
       description: input.description ?? null,
       priority: input.priority,
       due_date: input.dueDate ?? null,
-      due_time: input.dueTime ?? null,
-      category: input.category ?? null,
-      color: input.color ?? null,
-      reminder_enabled: input.reminderEnabled,
-      reminder_time: input.reminderTime ?? null,
       completed: false,
+      // Extended columns — only sent when non-empty; require DB migration to persist.
+      ...(input.dueTime ? { due_time: input.dueTime } : {}),
+      ...(input.category ? { category: input.category } : {}),
+      ...(input.color ? { color: input.color } : {}),
+      ...(input.reminderEnabled
+        ? {
+            reminder_enabled: true,
+            ...(input.reminderTime ? { reminder_time: input.reminderTime } : {}),
+          }
+        : {}),
     })
     .select()
     .single();
@@ -90,11 +95,16 @@ export async function updateTask(input: UpdateTaskInput): Promise<Task> {
       ...(rest.description !== undefined && { description: rest.description ?? null }),
       ...(rest.priority !== undefined && { priority: rest.priority }),
       ...(rest.dueDate !== undefined && { due_date: rest.dueDate ?? null }),
-      ...(rest.dueTime !== undefined && { due_time: rest.dueTime ?? null }),
-      ...(rest.category !== undefined && { category: rest.category ?? null }),
-      ...(rest.color !== undefined && { color: rest.color ?? null }),
-      ...(rest.reminderEnabled !== undefined && { reminder_enabled: rest.reminderEnabled }),
-      ...(rest.reminderTime !== undefined && { reminder_time: rest.reminderTime ?? null }),
+      // Extended columns — require DB migration; omitted when falsy to avoid errors on un-migrated schemas.
+      ...(rest.dueTime ? { due_time: rest.dueTime } : {}),
+      ...(rest.category ? { category: rest.category } : {}),
+      ...(rest.color ? { color: rest.color } : {}),
+      ...(rest.reminderEnabled
+        ? {
+            reminder_enabled: true,
+            ...(rest.reminderTime ? { reminder_time: rest.reminderTime } : {}),
+          }
+        : {}),
       ...(rest.completed !== undefined && { completed: rest.completed }),
     })
     .eq('id', id)

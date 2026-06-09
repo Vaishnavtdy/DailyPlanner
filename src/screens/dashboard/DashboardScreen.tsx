@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState, LoadingSpinner, ProgressSummaryCard, StatCard } from '../../components/common';
 import { TaskCard } from '../../components/task';
 import { useAppTheme } from '../../hooks/useAppTheme';
@@ -49,115 +50,129 @@ export function DashboardScreen() {
     return <LoadingSpinner fullScreen message="Loading your dashboard..." />;
   }
 
+  // SafeAreaView with edges={['top']} constrains the ScrollView viewport to
+  // begin below the status bar. The tab navigator already handles the bottom
+  // edge, so we only claim the top here to avoid double-padding.
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.colors.background }}
-      contentContainerStyle={[styles.content, { padding: theme.spacing.md }]}
-      showsVerticalScrollIndicator={false}
-      refreshControl={
-        <RefreshControl
-          refreshing={isLoading && tasks.length > 0}
-          onRefresh={() => user && fetchTasks(user.id)}
-          tintColor={theme.colors.primary}
-        />
-      }
+    <SafeAreaView
+      edges={['top']}
+      style={[styles.safeArea, { backgroundColor: theme.colors.background }]}
     >
-      <View style={styles.header}>
-        <Text style={[theme.typography.bodyMedium, { color: theme.custom.textSecondary }]}>
-          {getGreeting()},
-        </Text>
-        <Text style={[theme.typography.headingLarge, { color: theme.custom.textPrimary }]}>
-          {firstName} 👋
-        </Text>
-      </View>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[styles.content, { padding: theme.spacing.md, paddingTop: 20 }]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isLoading && tasks.length > 0}
+            onRefresh={() => user && fetchTasks(user.id)}
+            tintColor={theme.colors.primary}
+          />
+        }
+      >
+        <View style={styles.header}>
+          <Text style={[theme.typography.bodyMedium, { color: theme.custom.textSecondary }]}>
+            {getGreeting()},
+          </Text>
+          <Text style={[theme.typography.headingLarge, { color: theme.custom.textPrimary }]}>
+            {firstName} 👋
+          </Text>
+        </View>
 
-      <View style={styles.statsGrid}>
-        <View style={styles.statsRow}>
-          <StatCard label="Total tasks" value={stats.total} icon="format-list-bulleted" />
-          <StatCard
-            label="Completed"
-            value={stats.completed}
-            icon="check-circle-outline"
+        <View style={styles.statsGrid}>
+          <View style={styles.statsRow}>
+            <StatCard label="Total tasks" value={stats.total} icon="format-list-bulleted" />
+            <StatCard
+              label="Completed"
+              value={stats.completed}
+              icon="check-circle-outline"
+              accentColor={theme.custom.success}
+            />
+          </View>
+          <View style={styles.statsRow}>
+            <StatCard
+              label="Pending"
+              value={stats.pending}
+              icon="clock-outline"
+              accentColor={theme.custom.warning}
+            />
+            <StatCard
+              label="Overdue"
+              value={stats.overdue}
+              icon="alert-circle-outline"
+              accentColor={theme.colors.error}
+            />
+          </View>
+        </View>
+
+        <View style={[styles.statsRow, styles.section]}>
+          <ProgressSummaryCard
+            label="Completion"
+            value={stats.completionPercentage}
+            icon="chart-donut"
             accentColor={theme.custom.success}
+            caption={getCompletionCaption(stats.completed, stats.total)}
+          />
+          <ProgressSummaryCard
+            label="Productivity score"
+            value={stats.productivityScore}
+            icon="lightning-bolt-outline"
+            accentColor={theme.colors.primary}
+            caption={getProductivityCaption(stats.productivityScore)}
           />
         </View>
-        <View style={styles.statsRow}>
-          <StatCard
-            label="Pending"
-            value={stats.pending}
-            icon="clock-outline"
-            accentColor={theme.custom.warning}
-          />
-          <StatCard
-            label="Overdue"
-            value={stats.overdue}
-            icon="alert-circle-outline"
-            accentColor={theme.colors.error}
-          />
+
+        <View style={styles.section}>
+          <Text style={[theme.typography.headingSmall, { color: theme.custom.textPrimary }]}>
+            Today&apos;s tasks
+          </Text>
+
+          {todaysTasks.length === 0 ? (
+            <EmptyState
+              icon="weather-sunny"
+              title="Nothing scheduled for today"
+              description="Enjoy the calm, or add a task to get ahead on tomorrow."
+            />
+          ) : (
+            <View style={styles.taskList}>
+              {todaysTasks.map((task) => (
+                <TaskCard key={task.id} task={task} onToggleComplete={toggleComplete} />
+              ))}
+            </View>
+          )}
         </View>
-      </View>
 
-      <View style={[styles.statsRow, styles.section]}>
-        <ProgressSummaryCard
-          label="Completion"
-          value={stats.completionPercentage}
-          icon="chart-donut"
-          accentColor={theme.custom.success}
-          caption={getCompletionCaption(stats.completed, stats.total)}
-        />
-        <ProgressSummaryCard
-          label="Productivity score"
-          value={stats.productivityScore}
-          icon="lightning-bolt-outline"
-          accentColor={theme.colors.primary}
-          caption={getProductivityCaption(stats.productivityScore)}
-        />
-      </View>
+        <View style={styles.section}>
+          <Text style={[theme.typography.headingSmall, { color: theme.custom.textPrimary }]}>
+            Overdue
+          </Text>
 
-      <View style={styles.section}>
-        <Text style={[theme.typography.headingSmall, { color: theme.custom.textPrimary }]}>
-          Today&apos;s tasks
-        </Text>
-
-        {todaysTasks.length === 0 ? (
-          <EmptyState
-            icon="weather-sunny"
-            title="Nothing scheduled for today"
-            description="Enjoy the calm, or add a task to get ahead on tomorrow."
-          />
-        ) : (
-          <View style={styles.taskList}>
-            {todaysTasks.map((task) => (
-              <TaskCard key={task.id} task={task} onToggleComplete={toggleComplete} />
-            ))}
-          </View>
-        )}
-      </View>
-
-      <View style={styles.section}>
-        <Text style={[theme.typography.headingSmall, { color: theme.custom.textPrimary }]}>
-          Overdue
-        </Text>
-
-        {overdueTasks.length === 0 ? (
-          <EmptyState
-            icon="check-decagram-outline"
-            title="Nothing overdue"
-            description="You're all caught up — no missed deadlines."
-          />
-        ) : (
-          <View style={styles.taskList}>
-            {overdueTasks.map((task) => (
-              <TaskCard key={task.id} task={task} onToggleComplete={toggleComplete} />
-            ))}
-          </View>
-        )}
-      </View>
-    </ScrollView>
+          {overdueTasks.length === 0 ? (
+            <EmptyState
+              icon="check-decagram-outline"
+              title="Nothing overdue"
+              description="You're all caught up — no missed deadlines."
+            />
+          ) : (
+            <View style={styles.taskList}>
+              {overdueTasks.map((task) => (
+                <TaskCard key={task.id} task={task} onToggleComplete={toggleComplete} />
+              ))}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+  },
+  scroll: {
+    flex: 1,
+  },
   content: {
     flexGrow: 1,
     paddingBottom: 32,

@@ -8,7 +8,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../hooks/useAppTheme';
 
 interface ScreenContainerProps {
@@ -22,9 +22,11 @@ interface ScreenContainerProps {
 }
 
 /**
- * Standard screen wrapper: applies the theme background, respects safe-area
- * insets, and optionally provides scrolling + keyboard avoidance so screens
- * don't have to repeat this boilerplate.
+ * Standard screen wrapper: constrains content within the device safe area,
+ * applies the theme background, and optionally provides scrolling + keyboard
+ * avoidance. Screens rendered inside a bottom tab navigator should use
+ * edges={['top']} on their own SafeAreaView instead; ScreenContainer targets
+ * standalone/auth screens that need full-edge protection.
  */
 export function ScreenContainer({
   children,
@@ -34,7 +36,6 @@ export function ScreenContainer({
   contentContainerStyle,
 }: ScreenContainerProps) {
   const theme = useAppTheme();
-  const insets = useSafeAreaInsets();
 
   const content = scrollable ? (
     <ScrollView
@@ -54,20 +55,19 @@ export function ScreenContainer({
     </View>
   );
 
+  // SafeAreaView constrains the scroll viewport to start below the status bar.
+  // The extra paddingTop: 8 adds breathing room between the safe area edge and
+  // the first piece of content, matching a premium native-app feel.
   const container = (
-    <View
+    <SafeAreaView
       style={[
         styles.flex,
-        {
-          backgroundColor: theme.colors.background,
-          paddingTop: insets.top,
-          paddingBottom: insets.bottom,
-        },
+        { backgroundColor: theme.colors.background, paddingTop: 8 },
         style,
       ]}
     >
       {content}
-    </View>
+    </SafeAreaView>
   );
 
   if (!avoidKeyboard) return container;

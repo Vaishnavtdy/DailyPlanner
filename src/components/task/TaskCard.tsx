@@ -69,7 +69,16 @@ export function TaskCard({ task, onToggleComplete, onPress }: TaskCardProps) {
             </Text>
           )}
           <View style={styles.metaRow}>
-            <PriorityBadge priority={task.priority} />
+            <View style={styles.leftMeta}>
+              <PriorityBadge priority={task.priority} />
+              {!!task.category && (
+                <Text
+                  style={[theme.typography.labelSmall, { color: theme.custom.textSecondary }]}
+                >
+                  {task.category.charAt(0).toUpperCase() + task.category.slice(1)}
+                </Text>
+              )}
+            </View>
             {task.dueDate && (
               <Text
                 style={[
@@ -110,6 +119,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 4,
+  },
+  leftMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   completedTitle: {
     textDecorationLine: 'line-through',

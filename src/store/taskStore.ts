@@ -64,7 +64,9 @@ export const useTaskStore = create<TaskStore>()(
           set({ tasks: [task, ...get().tasks] });
           useNotificationStore.getState().syncTaskReminder(task);
         } catch (error) {
-          set({ error: errorMessage(error) });
+          const msg = errorMessage(error);
+          set({ error: msg });
+          throw new Error(msg);
         }
       },
 
@@ -75,10 +77,11 @@ export const useTaskStore = create<TaskStore>()(
           set({
             tasks: get().tasks.map((task) => (task.id === updated.id ? updated : task)),
           });
-          // Title/due-date/completion may all have changed — resync from scratch.
           useNotificationStore.getState().syncTaskReminder(updated);
         } catch (error) {
-          set({ error: errorMessage(error) });
+          const msg = errorMessage(error);
+          set({ error: msg });
+          throw new Error(msg);
         }
       },
 
